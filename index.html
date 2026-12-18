@@ -1,0 +1,2527 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Image Studio — OpenAI & Google 나노 바나나 이미지 생성기</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Pretendard & Inter Fonts -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Pretendard Variable"', 'Pretendard', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            studio: {
+              bg: '#0f1117',
+              panel: '#161922',
+              card: '#1c202b',
+              border: '#272c3a',
+              hover: '#232836',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #0f1117;
+      color: #f3f4f6;
+      font-family: 'Pretendard Variable', Pretendard, Inter, sans-serif;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f1117;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #272c3a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3b4256;
+    }
+
+    /* Checkerboard pattern for transparent PNG/SVG preview */
+    .checkerboard {
+      background-color: #161922;
+      background-image: 
+        linear-gradient(45deg, #1f2430 25%, transparent 25%), 
+        linear-gradient(-45deg, #1f2430 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #1f2430 75%), 
+        linear-gradient(-45deg, transparent 75%, #1f2430 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+
+    /* Subtle pulse animation for generating state */
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .animate-shimmer {
+      background: linear-gradient(90deg, #161922 25%, #232838 50%, #161922 75%);
+      background-size: 200% 100%;
+      animation: shimmer 2s infinite linear;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-[#0f1117]/85 backdrop-blur-md border-b border-studio-border px-4 lg:px-6 h-16 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <button id="mobileSidebarToggle" class="lg:hidden p-2 rounded-xl bg-studio-card border border-studio-border text-gray-300 hover:text-white hover:bg-studio-hover transition">
+        <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+      </button>
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-violet-600 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">AI Image Studio</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+              Multi-Provider
+            </span>
+          </div>
+          <p class="text-[11px] text-gray-400 hidden sm:block">OpenAI GPT Image & Google Nano Banana Workspace</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3">
+      <!-- API Key Status Badge -->
+      <button id="headerApiStatusBtn" onclick="focusApiKeyInput()" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-studio-card border border-studio-border hover:border-gray-600 transition text-xs font-medium">
+        <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="apiStatusText" class="text-gray-300">API 키 미설정</span>
+      </button>
+
+      <!-- Backend Proxy Guide Button -->
+      <button onclick="openProxyModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-gray-200 transition">
+        <i data-lucide="server" class="w-3.5 h-3.5 text-indigo-400"></i>
+        <span class="hidden md:inline">백엔드 프록시 가이드</span>
+        <span class="md:hidden">서버 코드</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace Layout -->
+  <div class="flex-1 flex flex-col lg:flex-row relative">
+    
+    <!-- Mobile Backdrop -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-30 hidden lg:hidden" onclick="toggleMobileSidebar(false)"></div>
+
+    <!-- Left Sidebar: API & Generation Settings -->
+    <aside id="settingsSidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-80 sm:w-[340px] bg-studio-panel border-r border-studio-border flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out h-[100dvh] lg:h-[calc(100vh-4rem)] lg:sticky lg:top-16">
+      <div class="p-4 border-b border-studio-border flex items-center justify-between lg:hidden">
+        <span class="font-semibold text-sm text-white flex items-center gap-2">
+          <i data-lucide="settings-2" class="w-4 h-4 text-indigo-400"></i> 생성 설정
+        </span>
+        <button onclick="toggleMobileSidebar(false)" class="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-studio-hover">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-6">
+        
+        <!-- 1. Multi-Provider API Keys Section -->
+        <section class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-gray-300 flex items-center gap-1.5">
+              <i data-lucide="key-round" class="w-3.5 h-3.5 text-indigo-400"></i>
+              API 인증 설정
+            </span>
+            <span id="activeProviderPill" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium">
+              Google 활성
+            </span>
+          </div>
+
+          <!-- Google AI Studio API Key -->
+          <div id="googleKeyWrapper" class="p-3 rounded-xl bg-studio-bg border border-amber-500/50 transition space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="googleApiKeyInput" class="text-xs font-medium text-amber-200 flex items-center gap-1.5">
+                <span>🍌</span> Google AI Studio Key
+              </label>
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] text-amber-400 hover:text-amber-300 flex items-center gap-0.5">
+                키 발급 <i data-lucide="external-link" class="w-3 h-3"></i>
+              </a>
+            </div>
+            <div class="relative">
+              <input 
+                type="password" 
+                id="googleApiKeyInput" 
+                placeholder="AIzaSy..." 
+                autocomplete="off"
+                class="w-full bg-studio-panel border border-studio-border focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-lg pl-3 pr-9 py-2 text-xs text-white placeholder-gray-500 outline-none transition font-mono"
+              />
+              <button type="button" data-target="googleApiKeyInput" class="toggle-key-vis absolute right-2 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-200 rounded" title="키 표시/숨기기">
+                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- OpenAI API Key -->
+          <div id="openaiKeyWrapper" class="p-3 rounded-xl bg-studio-bg border border-studio-border transition space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="openaiApiKeyInput" class="text-xs font-medium text-gray-300 flex items-center gap-1.5">
+                <span>⚡</span> OpenAI API Key
+              </label>
+              <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer" class="text-[11px] text-indigo-400 hover:text-indigo-300 flex items-center gap-0.5">
+                키 발급 <i data-lucide="external-link" class="w-3 h-3"></i>
+              </a>
+            </div>
+            <div class="relative">
+              <input 
+                type="password" 
+                id="openaiApiKeyInput" 
+                placeholder="sk-proj-..." 
+                autocomplete="off"
+                class="w-full bg-studio-panel border border-studio-border focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-lg pl-3 pr-9 py-2 text-xs text-white placeholder-gray-500 outline-none transition font-mono"
+              />
+              <button type="button" data-target="openaiApiKeyInput" class="toggle-key-vis absolute right-2 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-200 rounded" title="키 표시/숨기기">
+                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <label class="flex items-center gap-2 cursor-pointer select-none pt-0.5">
+            <input type="checkbox" id="saveApiKeyCheck" class="w-4 h-4 rounded border-gray-600 bg-studio-bg text-indigo-600 focus:ring-indigo-500/30" />
+            <span class="text-xs text-gray-300">브라우저(localStorage)에 API 키 저장</span>
+          </label>
+
+          <div class="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-start gap-2">
+            <i data-lucide="shield-alert" class="w-4 h-4 text-indigo-400 shrink-0 mt-0.5"></i>
+            <p class="text-[11px] leading-relaxed text-indigo-200/90">
+              입력된 키는 브라우저 로컬에만 저장되며 각 공식 API 서버로 직접 전송됩니다. 상용 배포 시에는 백엔드 프록시를 사용하세요.
+            </p>
+          </div>
+        </section>
+
+        <hr class="border-studio-border" />
+
+        <!-- 2. Model Selection -->
+        <section class="space-y-2.5">
+          <label for="modelSelect" class="text-xs font-semibold uppercase tracking-wider text-gray-300 flex items-center gap-1.5">
+            <i data-lucide="cpu" class="w-3.5 h-3.5 text-indigo-400"></i>
+            모델 선택 (Model)
+          </label>
+          <div class="relative">
+            <select id="modelSelect" class="w-full appearance-none bg-studio-bg border border-studio-border focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl px-3.5 py-2.5 pr-9 text-sm text-white outline-none transition cursor-pointer">
+              <optgroup label="Google (Nano Banana / Gemini)">
+                <option value="gemini-2.5-flash-image">🍌 나노 바나나 (gemini-2.5-flash-image)</option>
+                <option value="gemini-3-pro-image-preview">🍌 나노 바나나 프로 (gemini-3-pro-image-preview)</option>
+                <option value="imagen-3.0-generate-002">🎨 Imagen 3 (imagen-3.0-generate-002)</option>
+              </optgroup>
+              <optgroup label="OpenAI (GPT Image)">
+                <option value="gpt-image-2.6-flare">⚡ gpt-image-2.6-flare (빠른 생성)</option>
+                <option value="gpt-image-2.6-sunburst">⚡ gpt-image-2.6-sunburst (고정밀 디테일)</option>
+                <option value="gpt-image-2.5-high">gpt-image-2.5-high</option>
+                <option value="gpt-image-2.5-medium">gpt-image-2.5-medium</option>
+                <option value="gpt-image-2.5-low">gpt-image-2.5-low</option>
+                <option value="gpt-image-2">gpt-image-2</option>
+              </optgroup>
+            </select>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          </div>
+          <p id="modelDescription" class="text-[11px] text-gray-400 leading-relaxed">
+            Google의 빠르고 효율적인 네이티브 이미지 생성 모델(나노 바나나)입니다.
+          </p>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- GOOGLE PARAMETERS PANEL (Nano Banana / Imagen 3)                -->
+        <!-- =============================================================== -->
+        <div id="googleParamsPanel" class="space-y-5">
+          <!-- Aspect Ratio -->
+          <section class="space-y-2.5">
+            <label class="text-xs font-semibold uppercase tracking-wider text-gray-300 flex items-center gap-1.5">
+              <i data-lucide="ratio" class="w-3.5 h-3.5 text-amber-400"></i>
+              화면 비율 (Aspect Ratio)
+            </label>
+            <div class="grid grid-cols-5 gap-1.5 bg-studio-bg p-1 rounded-xl border border-studio-border" id="googleAspectGroup">
+              <button type="button" data-val="1:1" class="seg-btn active py-2 rounded-lg text-xs font-semibold bg-amber-600 text-white shadow-xs transition">1:1</button>
+              <button type="button" data-val="16:9" class="seg-btn py-2 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">16:9</button>
+              <button type="button" data-val="9:16" class="seg-btn py-2 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">9:16</button>
+              <button type="button" data-val="4:3" class="seg-btn py-2 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">4:3</button>
+              <button type="button" data-val="3:4" class="seg-btn py-2 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">3:4</button>
+            </div>
+            <p class="text-[11px] text-gray-400">1:1(정사각), 16:9(와이드), 9:16(릴스/쇼츠), 4:3, 3:4 지원</p>
+          </section>
+
+          <!-- Output Resolution (Nano Banana Pro 1K / 2K / 4K) -->
+          <section id="googleResolutionSection" class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-semibold uppercase tracking-wider text-gray-300 flex items-center gap-1.5">
+                <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-amber-400"></i>
+                출력 해상도 (Image Size)
+              </label>
+              <span id="googleResBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-medium">Pro 전용</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 bg-studio-bg p-1 rounded-xl border border-studio-border" id="googleImageSizeGroup">
+              <button type="button" data-val="1K" class="seg-btn active py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white shadow-xs transition">1K (기본)</button>
+              <button type="button" data-val="2K" class="seg-btn py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">2K (고화질)</button>
+              <button type="button" data-val="4K" class="seg-btn py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">4K (초고화질)</button>
+            </div>
+            <p id="googleResHelp" class="text-[11px] text-gray-400">나노 바나나 프로(gemini-3-pro-image-preview)에서 2K/4K 출력을 지원합니다.</p>
+          </section>
+
+          <!-- Google Output Format -->
+          <section id="googleFormatSection" class="space-y-2">
+            <label class="text-xs font-semibold uppercase tracking-wider text-gray-300 flex items-center gap-1.5">
+              <i data-lucide="file-image" class="w-3.5 h-3.5 text-amber-400"></i>
+              출력 포맷 (MIME Type)
+            </label>
+            <div class="grid grid-cols-2 gap-1.5 bg-studio-bg p-1 rounded-xl border border-studio-border" id="googleFormatGroup">
+              <button type="button" data-val="image/png" class="seg-btn active py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white transition">image/png</button>
+              <button type="button" data-val="image/jpeg" class="seg-btn py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">image/jpeg</button>
+            </div>
+          </section>
+
+          <!-- Google Sample Count -->
+          <section class="space-y-2 pb-4">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-semibold uppercase tracking-wider text-gray-300 flex items-center gap-1.5">
+                <i data-lucide="copy-plus" class="w-3.5 h-3.5 text-amber-400"></i>
+                생성 개수
+              </label>
+              <span id="googleCountNotice" class="text-[11px] text-amber-300">Gemini 대화형 생성 1장 기준</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 bg-studio-bg p-1 rounded-xl border border-studio-border" id="googleCountGroup">
+              <button type="button" data-val="1" class="seg-btn active py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white transition">1장</button>
+              <button type="button" data-val="2" class="seg-btn py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">2장</button>
+              <button type="button" data-val="3" class="seg-btn py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">3장</button>
+              <button type="button" data-val="4" class="seg-btn py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">4장</button>
+            </div>
+          </section>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- OPENAI PARAMETERS PANEL (GPT Image)                             -->
+        <!-- =============================================================== -->
+        <div id="openaiParamsPanel" class="hidden space-y-5">
+          <!-- 3. Resolution / Size -->
+          <section class="space-y-2.5">
+            <label class="text-xs font-semibold uppercase tracking-wider text-gray-300 flex items-center gap-1.5">
+              <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-indigo-400"></i>
+              해상도 (Size)
+            </label>
+            
+            <div class="grid grid-cols-2 gap-2" id="sizePresetGrid">
+              <button type="button" data-size="1024x1024" class="size-btn active flex flex-col items-start p-2.5 rounded-xl border border-indigo-500 bg-indigo-500/15 text-left transition">
+                <span class="text-xs font-semibold text-white">1024 × 1024</span>
+                <span class="text-[11px] text-indigo-300">정사각형 (1:1)</span>
+              </button>
+              <button type="button" data-size="1536x1024" class="size-btn flex flex-col items-start p-2.5 rounded-xl border border-studio-border bg-studio-bg hover:border-gray-600 text-left transition">
+                <span class="text-xs font-semibold text-gray-200">1536 × 1024</span>
+                <span class="text-[11px] text-gray-400">가로형 (3:2)</span>
+              </button>
+              <button type="button" data-size="1024x1536" class="size-btn flex flex-col items-start p-2.5 rounded-xl border border-studio-border bg-studio-bg hover:border-gray-600 text-left transition">
+                <span class="text-xs font-semibold text-gray-200">1024 × 1536</span>
+                <span class="text-[11px] text-gray-400">세로형 (2:3)</span>
+              </button>
+              <button type="button" data-size="custom" class="size-btn flex flex-col items-start p-2.5 rounded-xl border border-studio-border bg-studio-bg hover:border-gray-600 text-left transition">
+                <span class="text-xs font-semibold text-gray-200">커스텀 해상도</span>
+                <span class="text-[11px] text-gray-400">직접 입력 (16배수)</span>
+              </button>
+            </div>
+
+            <!-- Custom Size Inputs -->
+            <div id="customSizeBox" class="hidden p-3 rounded-xl bg-studio-bg border border-studio-border space-y-2.5">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] text-gray-400 block mb-1">가로 (Width)</label>
+                  <input type="number" id="customWidth" value="1280" step="16" min="256" max="3840" class="w-full bg-studio-panel border border-studio-border focus:border-indigo-500 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono outline-none" />
+                </div>
+                <div>
+                  <label class="text-[11px] text-gray-400 block mb-1">세로 (Height)</label>
+                  <input type="number" id="customHeight" value="720" step="16" min="256" max="3840" class="w-full bg-studio-panel border border-studio-border focus:border-indigo-500 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono outline-none" />
+                </div>
+              </div>
+              <div id="customSizeValidation" class="text-[11px] text-emerald-400 flex items-center gap-1.5">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>유효한 해상도 (921,600 px)</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4. Quality -->
+          <section class="space-y-2">
+            <label class="text-xs font-semibold uppercase tracking-wider text-gray-300 flex items-center gap-1.5">
+              <i data-lucide="gem" class="w-3.5 h-3.5 text-indigo-400"></i>
+              품질 (Quality)
+            </label>
+            <div class="grid grid-cols-3 gap-1.5 bg-studio-bg p-1 rounded-xl border border-studio-border" id="qualityGroup">
+              <button type="button" data-val="low" class="seg-btn py-1.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition">Low</button>
+              <button type="button" data-val="medium" class="seg-btn active py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white shadow-xs transition">Medium</button>
+              <button type="button" data-val="high" class="seg-btn py-1.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition">High</button>
+            </div>
+          </section>
+
+          <!-- 5. Complexity (2.6 Only) -->
+          <section id="complexitySection" class="space-y-2 transition-opacity">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-semibold uppercase tracking-wider text-gray-300 flex items-center gap-1.5">
+                <i data-lucide="layers" class="w-3.5 h-3.5 text-indigo-400"></i>
+                복잡도 (Complexity)
+              </label>
+              <span id="complexityBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-medium">2.6 전용</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 bg-studio-bg p-1 rounded-xl border border-studio-border" id="complexityGroup">
+              <button type="button" data-val="low" class="seg-btn py-1.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition">Low</button>
+              <button type="button" data-val="medium" class="seg-btn active py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white shadow-xs transition">Medium</button>
+              <button type="button" data-val="high" class="seg-btn py-1.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition">High</button>
+            </div>
+            <p id="complexityHelp" class="text-[11px] text-gray-400">장면 내 오브젝트 수와 구조적 정교함을 제어합니다.</p>
+          </section>
+
+          <!-- 6. Output Format -->
+          <section class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-semibold uppercase tracking-wider text-gray-300 flex items-center gap-1.5">
+                <i data-lucide="file-image" class="w-3.5 h-3.5 text-indigo-400"></i>
+                출력 형식 (Format)
+              </label>
+              <span id="formatNote" class="text-[11px] text-gray-400">무손실 압축</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5 bg-studio-bg p-1 rounded-xl border border-studio-border" id="formatGroup">
+              <button type="button" data-val="png" class="seg-btn active py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition">PNG</button>
+              <button type="button" data-val="jpeg" class="seg-btn py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">JPEG</button>
+              <button type="button" data-val="webp" class="seg-btn py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">WEBP</button>
+              <button type="button" data-val="svg" data-v26="true" class="seg-btn py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">SVG</button>
+              <button type="button" data-val="gif" data-v26="true" class="seg-btn py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">GIF</button>
+            </div>
+          </section>
+
+          <!-- 7. Number of Images (n) -->
+          <section class="space-y-2 pb-4">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-semibold uppercase tracking-wider text-gray-300 flex items-center gap-1.5">
+                <i data-lucide="copy-plus" class="w-3.5 h-3.5 text-indigo-400"></i>
+                생성 개수 (n)
+              </label>
+              <span id="nLockNotice" class="hidden text-[11px] text-amber-400">SVG/GIF는 1개 고정</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 bg-studio-bg p-1 rounded-xl border border-studio-border" id="countGroup">
+              <button type="button" data-val="1" class="seg-btn active py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition">1장</button>
+              <button type="button" data-val="2" class="seg-btn py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">2장</button>
+              <button type="button" data-val="3" class="seg-btn py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">3장</button>
+              <button type="button" data-val="4" class="seg-btn py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">4장</button>
+            </div>
+          </section>
+        </div>
+
+      </div>
+    </aside>
+
+    <!-- Right Main Workspace -->
+    <main class="flex-1 flex flex-col min-w-0 bg-studio-bg">
+      
+      <!-- Prompt Composer Area -->
+      <div class="p-4 sm:p-6 lg:p-8 border-b border-studio-border bg-gradient-to-b from-studio-panel/60 to-studio-bg">
+        <div class="max-w-5xl mx-auto space-y-4">
+          
+          <!-- Quick Style Presets -->
+          <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+            <span class="text-xs font-medium text-gray-400 shrink-0 flex items-center gap-1">
+              <i data-lucide="wand-2" class="w-3.5 h-3.5 text-indigo-400"></i> 추천 프롬프트:
+            </span>
+            <button type="button" class="preset-chip shrink-0 px-3 py-1.5 rounded-full bg-studio-card hover:bg-studio-hover border border-studio-border hover:border-indigo-500/50 text-xs text-gray-200 transition"
+              data-prompt="비 내리는 서울의 미래지향적 사이버펑크 네온 골목, 홀로그램 한글 간판, 젖은 아스팔트에 반사되는 시안과 마젠타 네온 불빛, 시네마틱 초고해상도 사진"
+              data-format="png">
+              🌆 사이버펑크 네온 도시
+            </button>
+            <button type="button" class="preset-chip shrink-0 px-3 py-1.5 rounded-full bg-studio-card hover:bg-studio-hover border border-studio-border hover:border-indigo-500/50 text-xs text-gray-200 transition"
+              data-prompt="햇살이 비치는 창가 화분 옆에서 낮잠 자는 치즈 태비 고양이, 따뜻한 파스텔 톤의 감성적인 수채화 일러스트, 섬세한 붓터치와 종이 질감"
+              data-format="png">
+              🎨 수채화풍 고양이 일러스트
+            </button>
+            <button type="button" class="preset-chip shrink-0 px-3 py-1.5 rounded-full bg-studio-card hover:bg-studio-hover border border-studio-border hover:border-indigo-500/50 text-xs text-gray-200 transition"
+              data-prompt="무광 매트 블랙과 브러시드 티타늄 소재의 미니멀 무선 헤드폰, 부드러운 스튜디오 림 라이팅, 떠 있는 구도, 아이소메트릭 3D 제품 렌더링"
+              data-format="webp">
+              🎧 미니멀 3D 제품 렌더링
+            </button>
+            <button type="button" class="preset-chip shrink-0 px-3 py-1.5 rounded-full bg-studio-card hover:bg-studio-hover border border-studio-border hover:border-indigo-500/50 text-xs text-gray-200 transition"
+              data-prompt="자연광이 들어오는 미니멀 콘크리트 스튜디오에서 촬영한 한국인 패션 모델의 에디토리얼 인물 사진, 85mm 렌즈, 얕은 심도, 필름 그레인 질감"
+              data-format="jpeg">
+              📸 스튜디오 인물 사진
+            </button>
+            <button type="button" class="preset-chip shrink-0 px-3 py-1.5 rounded-full bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-xs text-indigo-200 transition"
+              data-prompt="우주비행사가 초승달 위에 앉아 커피를 마시는 미니멀 플랫 벡터 로고 아이콘, 깔끔한 기하학적 도형, 인디고와 골드 컬러 팔레트, 투명 배경"
+              data-format="svg">
+              📐 플랫 벡터 아이콘 (SVG)
+            </button>
+          </div>
+
+          <!-- Prompt Input Card -->
+          <div class="relative rounded-2xl bg-studio-panel border border-studio-border focus-within:border-indigo-500/80 focus-within:ring-4 focus-within:ring-indigo-500/10 transition shadow-xl shadow-black/20">
+            <textarea 
+              id="promptInput" 
+              rows="3" 
+              placeholder="생성하고 싶은 이미지를 자유롭게 묘사해 주세요... (한국어 및 영어 모두 지원하며, 구도·조명·스타일을 구체적으로 적을수록 결과물이 정교해집니다)"
+              class="w-full bg-transparent px-4 pt-4 pb-14 text-sm sm:text-base text-white placeholder-gray-500 resize-none outline-none leading-relaxed"
+            ></textarea>
+
+            <!-- Bottom Action Bar inside Prompt Box -->
+            <div class="absolute bottom-2.5 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-studio-border/60">
+              <div class="flex items-center gap-3 text-xs text-gray-400">
+                <span id="charCount" class="font-mono">0 자</span>
+                <span class="hidden sm:inline text-gray-600">|</span>
+                <span class="hidden sm:inline-flex items-center gap-1 text-gray-400">
+                  <kbd class="px-1.5 py-0.5 text-[10px] bg-studio-card border border-studio-border rounded">Ctrl</kbd> + <kbd class="px-1.5 py-0.5 text-[10px] bg-studio-card border border-studio-border rounded">Enter</kbd> 생성
+                </span>
+                <button type="button" id="clearPromptBtn" class="hidden text-gray-400 hover:text-gray-200 transition flex items-center gap-1">
+                  <i data-lucide="eraser" class="w-3.5 h-3.5"></i> 지우기
+                </button>
+              </div>
+
+              <div class="flex items-center gap-2 ml-auto">
+                <!-- Abort Button (visible only while loading) -->
+                <button type="button" id="abortBtn" class="hidden items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs sm:text-sm font-medium transition">
+                  <i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i>
+                  <span>중단</span>
+                </button>
+
+                <!-- Generate Button -->
+                <button type="button" id="generateBtn" class="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold shadow-lg shadow-indigo-600/25 transition disabled:opacity-60 disabled:cursor-not-allowed">
+                  <i data-lucide="sparkles" id="generateIcon" class="w-4 h-4"></i>
+                  <span id="generateBtnText">이미지 생성하기</span>
+                  <span id="elapsedTimer" class="hidden font-mono text-xs bg-black/25 px-1.5 py-0.5 rounded">0.0s</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Error Alert Box -->
+          <div id="errorAlertBox" class="hidden rounded-2xl bg-rose-950/40 border border-rose-500/40 p-4 flex items-start gap-3">
+            <div class="p-2 rounded-xl bg-rose-500/20 text-rose-400 shrink-0">
+              <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <h4 id="errorTitle" class="text-sm font-semibold text-rose-200">이미지 생성 오류</h4>
+              <p id="errorMessage" class="text-xs sm:text-sm text-rose-300/90 mt-1 break-words leading-relaxed"></p>
+              <div id="errorRawDetails" class="hidden mt-2 p-2.5 rounded-lg bg-black/40 border border-rose-500/20 font-mono text-[11px] text-rose-200/80 overflow-x-auto"></div>
+            </div>
+            <button type="button" onclick="hideError()" class="text-rose-400 hover:text-rose-200 p-1">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Gallery & Session History Section -->
+      <div class="flex-1 p-4 sm:p-6 lg:p-8">
+        <div class="max-w-5xl mx-auto space-y-8">
+          
+          <!-- Current Generation Stage -->
+          <section class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <h2 class="text-base sm:text-lg font-bold text-white">생성 결과</h2>
+                <span id="currentMetaBadge" class="hidden text-xs px-2.5 py-0.5 rounded-full bg-studio-card border border-studio-border text-gray-300 font-mono"></span>
+              </div>
+              <div id="currentActionHeader" class="hidden items-center gap-2">
+                <button type="button" onclick="downloadAllCurrent()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-gray-200 transition">
+                  <i data-lucide="download" class="w-3.5 h-3.5 text-indigo-400"></i> 전체 다운로드
+                </button>
+              </div>
+            </div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="rounded-2xl border border-dashed border-studio-border bg-studio-panel/30 py-16 px-4 text-center flex flex-col items-center justify-center">
+              <div class="w-14 h-14 rounded-2xl bg-studio-card border border-studio-border flex items-center justify-center mb-4 text-indigo-400">
+                <i data-lucide="image-plus" class="w-7 h-7"></i>
+              </div>
+              <h3 class="text-base font-semibold text-gray-200">아직 생성된 이미지가 없습니다</h3>
+              <p class="text-xs sm:text-sm text-gray-400 max-w-md mt-1.5 leading-relaxed">
+                좌측 패널에서 <span class="text-amber-300 font-medium">Google AI Studio</span> 또는 <span class="text-indigo-400 font-medium">OpenAI API 키</span>를 입력하고 모델을 선택한 뒤 프롬프트를 실행해 보세요.
+              </p>
+            </div>
+
+            <!-- Loading Skeleton Grid -->
+            <div id="loadingGrid" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+
+            <!-- Generated Image Grid -->
+            <div id="resultGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+          </section>
+
+          <!-- Session History Section -->
+          <section id="historySection" class="hidden space-y-4 pt-4 border-t border-studio-border">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <i data-lucide="database" class="w-4 h-4 text-indigo-400"></i>
+                <h3 class="text-sm sm:text-base font-bold text-white">저장된 갤러리 히스토리</h3>
+                <span id="historyCountBadge" class="text-xs px-2 py-0.5 rounded-full bg-studio-card border border-studio-border text-gray-300 font-mono">0장</span>
+                <span id="historySizeBadge" class="text-xs px-2 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-500/25 text-indigo-300 font-mono">0 MB</span>
+                <span id="storageModeBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">임시 메모리 모드</span>
+              </div>
+              <button type="button" onclick="confirmClearHistory()" id="clearHistoryBtn" class="text-xs px-2.5 py-1.5 rounded-lg bg-studio-card hover:bg-rose-500/15 border border-studio-border hover:border-rose-500/40 text-gray-300 hover:text-rose-300 transition flex items-center gap-1.5">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> 전체 기록 비우기
+              </button>
+            </div>
+
+            <div id="historyGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5"></div>
+          </section>
+
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Custom Confirm Modal (Replaces native confirm()) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-studio-panel border border-studio-border rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="p-2.5 rounded-xl bg-rose-500/15 text-rose-400 shrink-0">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h4 id="confirmModalTitle" class="text-base font-bold text-white">전체 기록 비우기</h4>
+          <p id="confirmModalDesc" class="text-xs sm:text-sm text-gray-300 mt-1 leading-relaxed">
+            브라우저에 영구 저장된 모든 생성 이미지와 프롬프트 기록을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-studio-card hover:bg-studio-hover border border-studio-border text-xs sm:text-sm font-medium text-gray-300 transition">
+          취소
+        </button>
+        <button type="button" id="confirmModalActionBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-rose-600/20 transition">
+          전체 삭제
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox & SVG Code Inspector Modal -->
+  <div id="lightboxModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-studio-panel border border-studio-border rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <!-- Modal Header -->
+      <div class="px-4 py-3 border-b border-studio-border flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="lbFormatBadge" class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono text-xs uppercase font-semibold">PNG</span>
+          <span id="lbSizeBadge" class="text-xs text-gray-400 font-mono truncate">1024x1024</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <!-- Toggle SVG Code View (Only for SVG) -->
+          <button type="button" id="lbToggleSvgCodeBtn" onclick="toggleLightboxSvgView()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-indigo-300 transition">
+            <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
+            <span id="lbToggleSvgCodeText">SVG 소스 보기</span>
+          </button>
+          <button type="button" id="lbDownloadBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> 다운로드
+          </button>
+          <button type="button" onclick="closeLightbox()" class="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-studio-hover">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Content -->
+      <div class="flex-1 overflow-auto flex items-center justify-center p-4 checkerboard min-h-[300px]">
+        <img id="lbImage" src="" alt="Generated Preview" class="max-w-full max-h-[68vh] object-contain rounded-lg shadow-xl" />
+        
+        <!-- SVG Source Code Viewer -->
+        <div id="lbSvgCodeContainer" class="hidden w-full h-[65vh] flex flex-col bg-[#0b0d12] rounded-xl border border-studio-border overflow-hidden">
+          <div class="px-3 py-2 bg-studio-card border-b border-studio-border flex items-center justify-between">
+            <span class="text-xs font-mono text-gray-400">vector-output.svg (UTF-8 XML)</span>
+            <button type="button" onclick="copySvgCode()" class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 text-xs font-medium transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> SVG 코드 복사
+            </button>
+          </div>
+          <pre id="lbSvgCodePre" class="flex-1 p-4 text-xs font-mono text-emerald-300 overflow-auto whitespace-pre-wrap break-all"></pre>
+        </div>
+      </div>
+
+      <!-- Modal Footer (Prompt & Metadata) -->
+      <div class="p-4 bg-studio-panel border-t border-studio-border flex flex-col gap-2.5">
+        <div id="lbModelCommentBox" class="hidden p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200 flex items-start gap-2">
+          <i data-lucide="message-square-text" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+          <p id="lbModelCommentText" class="leading-relaxed"></p>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p id="lbPromptText" class="text-xs sm:text-sm text-gray-200 line-clamp-2 flex-1"></p>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" id="lbCopyPromptBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs text-gray-300 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> 프롬프트 복사
+            </button>
+            <button type="button" id="lbReuseBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs text-indigo-300 transition">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> 설정 재사용
+            </button>
+            <button type="button" id="lbDeleteBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs text-rose-300 transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> 삭제
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backend Proxy Code Modal -->
+  <div id="proxyModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-studio-panel border border-studio-border rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 border-b border-studio-border flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 rounded-lg bg-indigo-500/15 text-indigo-400">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base text-white">프로덕션 백엔드 프록시 구현 가이드</h3>
+            <p class="text-xs text-gray-400">실제 배포 환경에서는 API 키 노출을 막기 위해 서버를 경유하여 호출하세요.</p>
+          </div>
+        </div>
+        <button onclick="closeProxyModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-studio-hover">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Language Tabs -->
+      <div class="px-5 pt-3 border-b border-studio-border flex flex-wrap items-center justify-between gap-2 bg-studio-bg/50">
+        <div class="flex gap-1 sm:gap-2 overflow-x-auto">
+          <button type="button" onclick="switchProxyTab('googleNode')" id="tabGoogleNode" class="px-3 py-2 text-xs font-semibold border-b-2 border-amber-500 text-amber-400 transition whitespace-nowrap">
+            🍌 Google Gemini (Node.js)
+          </button>
+          <button type="button" onclick="switchProxyTab('node')" id="tabNode" class="px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-gray-400 hover:text-gray-200 transition whitespace-nowrap">
+            ⚡ OpenAI (Node.js)
+          </button>
+          <button type="button" onclick="switchProxyTab('python')" id="tabPython" class="px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-gray-400 hover:text-gray-200 transition whitespace-nowrap">
+            🐍 통합 서버 (Python FastAPI)
+          </button>
+        </div>
+        <button type="button" onclick="copyProxyCode()" class="mb-1.5 flex items-center gap-1.5 px-3 py-1 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs text-gray-200 transition">
+          <i data-lucide="copy" class="w-3.5 h-3.5 text-indigo-400"></i> 코드 복사
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-auto p-5 bg-[#0b0d12]">
+        <pre id="proxyCodeBlock" class="text-xs font-mono text-gray-200 leading-relaxed overflow-x-auto"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Logic -->
+  <script>
+    // =========================================================================
+    // 1. State Management & Configuration
+    // =========================================================================
+    const state = {
+      openaiApiKey: '',
+      googleApiKey: '',
+      saveKey: false,
+      model: 'gemini-2.5-flash-image',
+      // OpenAI specific states
+      sizePreset: '1024x1024',
+      customWidth: 1280,
+      customHeight: 720,
+      quality: 'medium',
+      complexity: 'medium',
+      outputFormat: 'png',
+      n: 1,
+      // Google specific states
+      googleAspectRatio: '1:1',
+      googleImageSize: '1K',
+      googleMimeType: 'image/png',
+      googleSampleCount: 1,
+      // Runtime states
+      isGenerating: false,
+      abortController: null,
+      timerInterval: null,
+      currentBatch: [],
+      history: [],
+      storageAvailable: true,
+      lightboxItem: null,
+      lightboxSvgMode: false,
+      proxyTab: 'googleNode'
+    };
+
+    // =========================================================================
+    // 1.5 IndexedDB Persistent Storage Manager ('AIImageStudioDB')
+    // =========================================================================
+    const ImageDB = {
+      dbName: 'AIImageStudioDB',
+      dbVersion: 1,
+      storeName: 'generated_images',
+      db: null,
+
+      async init() {
+        if (!('indexedDB' in window)) {
+          state.storageAvailable = false;
+          return false;
+        }
+        return new Promise((resolve) => {
+          try {
+            const request = indexedDB.open(this.dbName, this.dbVersion);
+
+            request.onupgradeneeded = (event) => {
+              const db = event.target.result;
+              if (!db.objectStoreNames.contains(this.storeName)) {
+                const store = db.createObjectStore(this.storeName, { keyPath: 'id' });
+                store.createIndex('timestamp', 'timestamp', { unique: false });
+              }
+            };
+
+            request.onsuccess = (event) => {
+              this.db = event.target.result;
+              state.storageAvailable = true;
+              resolve(true);
+            };
+
+            request.onerror = (event) => {
+              console.warn('IndexedDB 초기화 실패, 메모리 모드로 동작합니다:', event.target.error);
+              state.storageAvailable = false;
+              resolve(false);
+            };
+          } catch (err) {
+            console.warn('IndexedDB 접근 예외:', err);
+            state.storageAvailable = false;
+            resolve(false);
+          }
+        });
+      },
+
+      async saveItems(items) {
+        if (!this.db) return false;
+        return new Promise((resolve) => {
+          try {
+            const tx = this.db.transaction(this.storeName, 'readwrite');
+            const store = tx.objectStore(this.storeName);
+            items.forEach(item => store.put(item));
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = (e) => {
+              console.warn('IndexedDB 저장 오류:', e.target.error);
+              resolve(false);
+            };
+          } catch (err) {
+            console.warn('IndexedDB 트랜잭션 예외:', err);
+            resolve(false);
+          }
+        });
+      },
+
+      async getAllItems() {
+        if (!this.db) return [];
+        return new Promise((resolve) => {
+          try {
+            const tx = this.db.transaction(this.storeName, 'readonly');
+            const store = tx.objectStore(this.storeName);
+            const request = store.getAll();
+            request.onsuccess = () => {
+              const results = request.result || [];
+              // Sort newest first using numeric timestamp
+              results.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+              resolve(results);
+            };
+            request.onerror = () => resolve([]);
+          } catch (err) {
+            console.warn('IndexedDB 조회 예외:', err);
+            resolve([]);
+          }
+        });
+      },
+
+      async deleteItem(id) {
+        if (!this.db) return false;
+        return new Promise((resolve) => {
+          try {
+            const tx = this.db.transaction(this.storeName, 'readwrite');
+            const store = tx.objectStore(this.storeName);
+            store.delete(id);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (err) {
+            resolve(false);
+          }
+        });
+      },
+
+      async clearAll() {
+        if (!this.db) return false;
+        return new Promise((resolve) => {
+          try {
+            const tx = this.db.transaction(this.storeName, 'readwrite');
+            const store = tx.objectStore(this.storeName);
+            store.clear();
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (err) {
+            resolve(false);
+          }
+        });
+      }
+    };
+
+    const MODEL_INFO = {
+      'gemini-2.5-flash-image': {
+        provider: 'google',
+        badge: '🍌 Nano Banana',
+        isPro: false,
+        isImagen: false,
+        desc: 'Google의 빠르고 효율적인 네이티브 이미지 생성 모델(나노 바나나)입니다. 다국어 프롬프트 이해와 빠른 응답 속도가 특징입니다.'
+      },
+      'gemini-3-pro-image-preview': {
+        provider: 'google',
+        badge: '🍌 Nano Banana Pro',
+        isPro: true,
+        isImagen: false,
+        desc: 'Google의 고성능 나노 바나나 프로 모델입니다. 최대 2K/4K 초고해상도 출력과 정교한 타이포그래피 렌더링을 지원합니다.'
+      },
+      'imagen-3.0-generate-002': {
+        provider: 'google',
+        badge: '🎨 Imagen 3',
+        isPro: false,
+        isImagen: true,
+        desc: 'Google DeepMind의 포토리얼리즘 특화 이미지 생성 모델입니다. 최대 4장까지 동시 생성이 가능합니다.'
+      },
+      'gpt-image-2.6-flare': {
+        provider: 'openai',
+        badge: '⚡ GPT Image 2.6 Flare',
+        isV26: true,
+        desc: 'OpenAI 2.6 아키텍처 기반의 고속 생성 모델입니다. 복잡도(Complexity), SVG 및 GIF 출력을 지원합니다.'
+      },
+      'gpt-image-2.6-sunburst': {
+        provider: 'openai',
+        badge: '⚡ GPT Image 2.6 Sunburst',
+        isV26: true,
+        desc: 'OpenAI 2.6 플래그십 고정밀 디테일 모델입니다. 정교한 장면 구성 및 벡터(SVG)에 최적화되어 있습니다.'
+      },
+      'gpt-image-2.5-high': {
+        provider: 'openai',
+        badge: '⚡ GPT Image 2.5 High',
+        isV26: false,
+        desc: 'OpenAI 2.5 세대의 최고 디테일 모델입니다. PNG, JPEG, WEBP 형식을 지원합니다.'
+      },
+      'gpt-image-2.5-medium': {
+        provider: 'openai',
+        badge: '⚡ GPT Image 2.5 Medium',
+        isV26: false,
+        desc: 'OpenAI 2.5 세대의 균형 잡힌 속도와 품질 모델입니다.'
+      },
+      'gpt-image-2.5-low': {
+        provider: 'openai',
+        badge: '⚡ GPT Image 2.5 Low',
+        isV26: false,
+        desc: 'OpenAI 2.5 세대의 빠른 프로토타이핑용 경량 모델입니다.'
+      },
+      'gpt-image-2': {
+        provider: 'openai',
+        badge: '⚡ GPT Image 2',
+        isV26: false,
+        desc: '표준 GPT Image 2 기본 모델입니다. 안정적인 범용 이미지 생성에 적합합니다.'
+      }
+    };
+
+    const PROXY_SNIPPETS = {
+      googleNode: `// google-server.js (Node.js + Express - Google Gemini Nano Banana 프록시)
+// 설치: npm install express cors dotenv
+import express from 'express';
+import cors from 'cors';
+import 'dotenv/config';
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '10mb' }));
+
+app.post('/api/google/generate-image', async (req, res) => {
+  try {
+    const { model = 'gemini-2.5-flash-image', prompt, aspectRatio = '1:1', imageSize = '1K' } = req.body;
+    const apiKey = process.env.GEMINI_API_KEY;
+
+    const imageConfig = { aspectRatio };
+    if (model === 'gemini-3-pro-image-preview') {
+      imageConfig.imageSize = imageSize; // '1K' | '2K' | '4K'
+    }
+
+    const endpoint = \`https://generativelanguage.googleapis.com/v1beta/models/\${model}:generateContent?key=\${apiKey}\`;
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseModalities: ['TEXT', 'IMAGE'],
+          imageConfig
+        }
+      })
+    });
+
+    const data = await response.json();
+    if (!response.ok) return res.status(response.status).json(data);
+    res.json(data);
+  } catch (error) {
+    console.error('Google Gemini Image API Error:', error);
+    res.status(500).json({ error: { message: 'Google 이미지 생성 서버 오류가 발생했습니다.' } });
+  }
+});
+
+app.listen(3000, () => console.log('Google Gemini Proxy running on http://localhost:3000'));`,
+
+      node: `// openai-server.js (Node.js + Express - OpenAI GPT Image 프록시)
+// 설치: npm install express cors dotenv
+import express from 'express';
+import cors from 'cors';
+import 'dotenv/config';
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '10mb' }));
+
+app.post('/api/openai/generate-image', async (req, res) => {
+  try {
+    const { model, prompt, size, quality, n, output_format, complexity } = req.body;
+
+    const isV26 = model?.startsWith('gpt-image-2.6');
+    const payload = {
+      model: model || 'gpt-image-2.6-flare',
+      prompt,
+      size: size || '1024x1024',
+      quality: quality || 'medium',
+      n: ['svg', 'gif'].includes(output_format) ? 1 : (n || 1),
+      output_format: output_format || 'png',
+      ...(isV26 && complexity ? { complexity } : {})
+    };
+
+    const response = await fetch('https://api.openai.com/v1/images/generations', {
+      method: 'POST',
+      headers: {
+        'Authorization': \`Bearer \${process.env.OPENAI_API_KEY}\`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await response.json();
+    if (!response.ok) return res.status(response.status).json(data);
+    res.json(data);
+  } catch (error) {
+    console.error('OpenAI Image API Error:', error);
+    res.status(500).json({ error: { message: 'OpenAI 이미지 생성 서버 오류가 발생했습니다.' } });
+  }
+});
+
+app.listen(3000, () => console.log('OpenAI Proxy running on http://localhost:3000'));`,
+
+      python: `# main.py (Python + FastAPI - Google Nano Banana & OpenAI 통합 프록시)
+# 설치: pip install fastapi uvicorn httpx pydantic python-dotenv
+import os
+from typing import Optional
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+import httpx
+from dotenv import load_dotenv
+
+load_dotenv()
+app = FastAPI()
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+class UnifiedImageRequest(BaseModel):
+    provider: str  # "google" or "openai"
+    model: str
+    prompt: str
+    aspectRatio: Optional[str] = "1:1"
+    imageSize: Optional[str] = "1K"
+    size: Optional[str] = "1024x1024"
+    quality: Optional[str] = "medium"
+    n: int = 1
+    output_format: Optional[str] = "png"
+    complexity: Optional[str] = "medium"
+
+@app.post("/api/generate-image")
+async def generate_image(req: UnifiedImageRequest):
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        if req.provider == "google":
+            api_key = os.getenv("GEMINI_API_KEY")
+            if not api_key:
+                raise HTTPException(status_code=500, detail="GEMINI_API_KEY가 설정되지 않았습니다.")
+            
+            img_cfg = {"aspectRatio": req.aspectRatio}
+            if req.model == "gemini-3-pro-image-preview":
+                img_cfg["imageSize"] = req.imageSize
+
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{req.model}:generateContent?key={api_key}"
+            resp = await client.post(url, json={
+                "contents": [{"parts": [{"text": req.prompt}]}],
+                "generationConfig": {"responseModalities": ["TEXT", "IMAGE"], "imageConfig": img_cfg}
+            })
+        else:
+            api_key = os.getenv("OPENAI_API_KEY")
+            if not api_key:
+                raise HTTPException(status_code=500, detail="OPENAI_API_KEY가 설정되지 않았습니다.")
+            
+            payload = {
+                "model": req.model,
+                "prompt": req.prompt,
+                "size": req.size,
+                "quality": req.quality,
+                "n": 1 if req.output_format in ("svg", "gif") else req.n,
+                "output_format": req.output_format,
+            }
+            if req.model.startswith("gpt-image-2.6") and req.complexity:
+                payload["complexity"] = req.complexity
+
+            resp = await client.post(
+                "https://api.openai.com/v1/images/generations",
+                headers={"Authorization": f"Bearer {api_key}"},
+                json=payload
+            )
+
+    if resp.status_code != 200:
+        raise HTTPException(status_code=resp.status_code, detail=resp.json())
+    return resp.json()`
+    };
+
+    // =========================================================================
+    // 2. DOM Initialization & Event Binding
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', async () => {
+      lucide.createIcons();
+      loadSavedApiKeys();
+      bindEvents();
+      syncModelConstraints();
+      validateCustomSize();
+
+      // Initialize IndexedDB & restore saved gallery items
+      const dbReady = await ImageDB.init();
+      const modeBadge = document.getElementById('storageModeBadge');
+      if (!dbReady && modeBadge) {
+        modeBadge.classList.remove('hidden');
+      }
+      if (dbReady) {
+        const savedItems = await ImageDB.getAllItems();
+        if (savedItems.length > 0) {
+          state.history = savedItems;
+          renderHistory();
+        }
+      }
+    });
+
+    function loadSavedApiKeys() {
+      try {
+        const savedOpenai = localStorage.getItem('gpt_image_studio_api_key') || '';
+        const savedGoogle = localStorage.getItem('gemini_image_studio_api_key') || '';
+        if (savedOpenai || savedGoogle) {
+          state.openaiApiKey = savedOpenai;
+          state.googleApiKey = savedGoogle;
+          state.saveKey = true;
+          document.getElementById('openaiApiKeyInput').value = savedOpenai;
+          document.getElementById('googleApiKeyInput').value = savedGoogle;
+          document.getElementById('saveApiKeyCheck').checked = true;
+        }
+      } catch (e) {
+        console.warn('localStorage 접근 불가:', e);
+      }
+      updateApiKeyBadge();
+    }
+
+    function updateApiKeyBadge() {
+      const dot = document.getElementById('apiStatusDot');
+      const text = document.getElementById('apiStatusText');
+      const activeProvider = MODEL_INFO[state.model].provider;
+
+      if (activeProvider === 'google') {
+        if (state.googleApiKey && state.googleApiKey.startsWith('AIza')) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          text.textContent = 'Google 연결됨';
+          text.className = 'text-emerald-300';
+        } else if (state.googleApiKey.length > 0) {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          text.textContent = 'Google 키 형식 확인';
+          text.className = 'text-amber-300';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+          text.textContent = 'Google 키 미설정';
+          text.className = 'text-amber-200';
+        }
+      } else {
+        if (state.openaiApiKey && state.openaiApiKey.startsWith('sk-')) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          text.textContent = 'OpenAI 연결됨';
+          text.className = 'text-emerald-300';
+        } else if (state.openaiApiKey.length > 0) {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          text.textContent = 'OpenAI 키 형식 확인';
+          text.className = 'text-amber-300';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-indigo-400 animate-pulse';
+          text.textContent = 'OpenAI 키 미설정';
+          text.className = 'text-indigo-200';
+        }
+      }
+    }
+
+    function bindEvents() {
+      // Mobile Sidebar Toggle
+      document.getElementById('mobileSidebarToggle').addEventListener('click', () => toggleMobileSidebar(true));
+
+      // API Key Inputs & Storage
+      const googleKeyInput = document.getElementById('googleApiKeyInput');
+      const openaiKeyInput = document.getElementById('openaiApiKeyInput');
+      const saveCheck = document.getElementById('saveApiKeyCheck');
+
+      googleKeyInput.addEventListener('input', (e) => {
+        state.googleApiKey = e.target.value.trim();
+        updateApiKeyBadge();
+        if (state.saveKey) persistApiKeys();
+      });
+
+      openaiKeyInput.addEventListener('input', (e) => {
+        state.openaiApiKey = e.target.value.trim();
+        updateApiKeyBadge();
+        if (state.saveKey) persistApiKeys();
+      });
+
+      saveCheck.addEventListener('change', (e) => {
+        state.saveKey = e.target.checked;
+        persistApiKeys();
+        if (state.saveKey && (state.openaiApiKey || state.googleApiKey)) {
+          showToast('API 키가 브라우저 로컬 스토리지에 저장되었습니다.', 'info');
+        } else if (!state.saveKey) {
+          showToast('로컬 스토리지에서 API 키가 삭제되었습니다.', 'info');
+        }
+      });
+
+      // Toggle Password Visibility for both key inputs
+      document.querySelectorAll('.toggle-key-vis').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const input = document.getElementById(btn.dataset.target);
+          const isPwd = input.type === 'password';
+          input.type = isPwd ? 'text' : 'password';
+          btn.innerHTML = `<i data-lucide="${isPwd ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i>`;
+          lucide.createIcons();
+        });
+      });
+
+      // Model Selector
+      document.getElementById('modelSelect').addEventListener('change', (e) => {
+        state.model = e.target.value;
+        syncModelConstraints();
+      });
+
+      // Google Segmented Groups
+      setupSegmentedGroup('googleAspectGroup', (val) => { state.googleAspectRatio = val; }, 'bg-amber-600');
+      setupSegmentedGroup('googleImageSizeGroup', (val) => { state.googleImageSize = val; }, 'bg-amber-600');
+      setupSegmentedGroup('googleFormatGroup', (val) => { state.googleMimeType = val; }, 'bg-amber-600');
+      setupSegmentedGroup('googleCountGroup', (val) => { state.googleSampleCount = parseInt(val, 10); }, 'bg-amber-600');
+
+      // OpenAI Size Presets
+      document.querySelectorAll('.size-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.size-btn').forEach(b => {
+            b.classList.remove('active', 'border-indigo-500', 'bg-indigo-500/15');
+            b.classList.add('border-studio-border', 'bg-studio-bg');
+            b.querySelector('span:first-child').className = 'text-xs font-semibold text-gray-200';
+            b.querySelector('span:last-child').className = 'text-[11px] text-gray-400';
+          });
+          btn.classList.add('active', 'border-indigo-500', 'bg-indigo-500/15');
+          btn.classList.remove('border-studio-border', 'bg-studio-bg');
+          btn.querySelector('span:first-child').className = 'text-xs font-semibold text-white';
+          btn.querySelector('span:last-child').className = 'text-[11px] text-indigo-300';
+
+          state.sizePreset = btn.dataset.size;
+          const customBox = document.getElementById('customSizeBox');
+          if (state.sizePreset === 'custom') {
+            customBox.classList.remove('hidden');
+            validateCustomSize();
+          } else {
+            customBox.classList.add('hidden');
+          }
+        });
+      });
+
+      // Custom Width/Height Inputs
+      ['customWidth', 'customHeight'].forEach(id => {
+        document.getElementById(id).addEventListener('input', validateCustomSize);
+      });
+
+      // OpenAI Segmented Groups
+      setupSegmentedGroup('qualityGroup', (val) => { state.quality = val; }, 'bg-indigo-600');
+      setupSegmentedGroup('complexityGroup', (val) => { state.complexity = val; }, 'bg-indigo-600');
+      setupSegmentedGroup('formatGroup', (val) => {
+        state.outputFormat = val;
+        syncFormatConstraints();
+      }, 'bg-indigo-600');
+      setupSegmentedGroup('countGroup', (val) => {
+        state.n = parseInt(val, 10);
+      }, 'bg-indigo-600');
+
+      // Prompt Input & Presets
+      const promptInput = document.getElementById('promptInput');
+      promptInput.addEventListener('input', updatePromptStats);
+      promptInput.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          handleGenerate();
+        }
+      });
+
+      document.getElementById('clearPromptBtn').addEventListener('click', () => {
+        promptInput.value = '';
+        updatePromptStats();
+        promptInput.focus();
+      });
+
+      document.querySelectorAll('.preset-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          promptInput.value = chip.dataset.prompt;
+          updatePromptStats();
+          const suggestedFormat = chip.dataset.format;
+          if (suggestedFormat === 'svg' && MODEL_INFO[state.model].provider !== 'openai') {
+            document.getElementById('modelSelect').value = 'gpt-image-2.6-flare';
+            state.model = 'gpt-image-2.6-flare';
+            syncModelConstraints();
+            selectSegmentValue('formatGroup', 'svg', 'bg-indigo-600');
+            state.outputFormat = 'svg';
+            syncFormatConstraints();
+            showToast('SVG 벡터 출력을 위해 OpenAI gpt-image-2.6-flare 모델로 전환되었습니다.', 'info');
+          } else if (suggestedFormat && MODEL_INFO[state.model].provider === 'openai') {
+            selectSegmentValue('formatGroup', suggestedFormat, 'bg-indigo-600');
+            state.outputFormat = suggestedFormat;
+            syncFormatConstraints();
+          }
+          promptInput.focus();
+        });
+      });
+
+      // Generate & Abort Buttons
+      document.getElementById('generateBtn').addEventListener('click', handleGenerate);
+      document.getElementById('abortBtn').addEventListener('click', () => {
+        if (state.abortController) {
+          state.abortController.abort();
+        }
+      });
+
+      // Close modals on Escape key
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeLightbox();
+          closeProxyModal();
+          closeConfirmModal();
+          toggleMobileSidebar(false);
+        }
+      });
+    }
+
+    function persistApiKeys() {
+      try {
+        if (state.saveKey) {
+          if (state.openaiApiKey) localStorage.setItem('gpt_image_studio_api_key', state.openaiApiKey);
+          else localStorage.removeItem('gpt_image_studio_api_key');
+
+          if (state.googleApiKey) localStorage.setItem('gemini_image_studio_api_key', state.googleApiKey);
+          else localStorage.removeItem('gemini_image_studio_api_key');
+        } else {
+          localStorage.removeItem('gpt_image_studio_api_key');
+          localStorage.removeItem('gemini_image_studio_api_key');
+        }
+      } catch (e) {
+        console.warn('localStorage 저장 실패:', e);
+      }
+    }
+
+    function setupSegmentedGroup(groupId, onChange, activeBgClass = 'bg-indigo-600') {
+      const container = document.getElementById(groupId);
+      container.querySelectorAll('.seg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (btn.disabled) return;
+          selectSegmentValue(groupId, btn.dataset.val, activeBgClass);
+          onChange(btn.dataset.val);
+        });
+      });
+    }
+
+    function selectSegmentValue(groupId, value, activeBgClass = 'bg-indigo-600') {
+      const container = document.getElementById(groupId);
+      container.querySelectorAll('.seg-btn').forEach(btn => {
+        btn.classList.remove('active', 'bg-indigo-600', 'bg-amber-600', 'text-white', 'shadow-xs');
+        if (btn.dataset.val === String(value)) {
+          btn.classList.add('active', activeBgClass, 'text-white', 'shadow-xs');
+          btn.classList.remove('text-gray-400', 'hover:text-white');
+        } else {
+          btn.classList.add('text-gray-400', 'hover:text-white');
+        }
+      });
+    }
+
+    // =========================================================================
+    // 3. Parameter Validation & Provider/Model Constraints
+    // =========================================================================
+    function syncModelConstraints() {
+      const info = MODEL_INFO[state.model];
+      document.getElementById('modelDescription').textContent = info.desc;
+
+      const googlePanel = document.getElementById('googleParamsPanel');
+      const openaiPanel = document.getElementById('openaiParamsPanel');
+      const googleKeyWrap = document.getElementById('googleKeyWrapper');
+      const openaiKeyWrap = document.getElementById('openaiKeyWrapper');
+      const providerPill = document.getElementById('activeProviderPill');
+
+      if (info.provider === 'google') {
+        googlePanel.classList.remove('hidden');
+        openaiPanel.classList.add('hidden');
+
+        // Highlight Google API Key box
+        googleKeyWrap.classList.add('border-amber-500/60', 'bg-amber-500/5');
+        googleKeyWrap.classList.remove('border-studio-border');
+        openaiKeyWrap.classList.remove('border-indigo-500/60', 'bg-indigo-500/5');
+        openaiKeyWrap.classList.add('border-studio-border');
+
+        providerPill.textContent = '🍌 Google 활성';
+        providerPill.className = 'text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium';
+
+        // Google Pro Resolution (1K / 2K / 4K) availability
+        const resSection = document.getElementById('googleResolutionSection');
+        const resBtns = document.querySelectorAll('#googleImageSizeGroup .seg-btn');
+        if (info.isPro) {
+          resSection.classList.remove('opacity-45', 'pointer-events-none');
+          resBtns.forEach(b => b.disabled = false);
+        } else {
+          resSection.classList.add('opacity-45', 'pointer-events-none');
+          resBtns.forEach(b => b.disabled = true);
+          state.googleImageSize = '1K';
+          selectSegmentValue('googleImageSizeGroup', '1K', 'bg-amber-600');
+        }
+
+        // Google Format availability (Gemini supports mimeType, Imagen defaults to png/jpeg)
+        const fmtSection = document.getElementById('googleFormatSection');
+        if (info.isImagen) {
+          fmtSection.classList.add('opacity-45', 'pointer-events-none');
+        } else {
+          fmtSection.classList.remove('opacity-45', 'pointer-events-none');
+        }
+
+        // Google Sample Count (Imagen supports 1~4, Gemini generateContent is 1)
+        const countBtns = document.querySelectorAll('#googleCountGroup .seg-btn');
+        const countNotice = document.getElementById('googleCountNotice');
+        if (info.isImagen) {
+          countNotice.textContent = 'Imagen 3 다중 생성 지원';
+          countBtns.forEach(btn => {
+            btn.disabled = false;
+            btn.classList.remove('opacity-35', 'cursor-not-allowed');
+          });
+        } else {
+          state.googleSampleCount = 1;
+          selectSegmentValue('googleCountGroup', '1', 'bg-amber-600');
+          countNotice.textContent = 'Gemini 대화형 생성 1장 기준';
+          countBtns.forEach(btn => {
+            if (btn.dataset.val !== '1') {
+              btn.disabled = true;
+              btn.classList.add('opacity-35', 'cursor-not-allowed');
+            }
+          });
+        }
+
+      } else {
+        // OpenAI Provider
+        googlePanel.classList.add('hidden');
+        openaiPanel.classList.remove('hidden');
+
+        openaiKeyWrap.classList.add('border-indigo-500/60', 'bg-indigo-500/5');
+        openaiKeyWrap.classList.remove('border-studio-border');
+        googleKeyWrap.classList.remove('border-amber-500/60', 'bg-amber-500/5');
+        googleKeyWrap.classList.add('border-studio-border');
+
+        providerPill.textContent = '⚡ OpenAI 활성';
+        providerPill.className = 'text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 font-medium';
+
+        // Complexity (2.6 only)
+        const compSection = document.getElementById('complexitySection');
+        const compBtns = document.querySelectorAll('#complexityGroup .seg-btn');
+        if (info.isV26) {
+          compSection.classList.remove('opacity-45', 'pointer-events-none');
+          compBtns.forEach(b => b.disabled = false);
+        } else {
+          compSection.classList.add('opacity-45', 'pointer-events-none');
+          compBtns.forEach(b => b.disabled = true);
+        }
+
+        // Format SVG & GIF (2.6 only)
+        document.querySelectorAll('#formatGroup .seg-btn[data-v26="true"]').forEach(btn => {
+          if (info.isV26) {
+            btn.disabled = false;
+            btn.classList.remove('opacity-35', 'cursor-not-allowed');
+            btn.title = '';
+          } else {
+            btn.disabled = true;
+            btn.classList.add('opacity-35', 'cursor-not-allowed');
+            btn.title = '2.6 모델에서만 지원됩니다';
+          }
+        });
+
+        if (!info.isV26 && (state.outputFormat === 'svg' || state.outputFormat === 'gif')) {
+          state.outputFormat = 'png';
+          selectSegmentValue('formatGroup', 'png', 'bg-indigo-600');
+        }
+
+        syncFormatConstraints();
+      }
+
+      updateApiKeyBadge();
+    }
+
+    function syncFormatConstraints() {
+      const fmt = state.outputFormat;
+      const notes = {
+        png: '무손실 압축 · 투명 배경 지원',
+        jpeg: '경량 파일 · 사진 최적화',
+        webp: '고효율 웹 차세대 포맷',
+        svg: '확장 가능한 벡터 XML 코드',
+        gif: '애니메이션/단일 GIF 포맷'
+      };
+      document.getElementById('formatNote').textContent = notes[fmt] || '';
+
+      const isSingleOnly = (fmt === 'svg' || fmt === 'gif');
+      const countBtns = document.querySelectorAll('#countGroup .seg-btn');
+      const notice = document.getElementById('nLockNotice');
+
+      if (isSingleOnly) {
+        state.n = 1;
+        selectSegmentValue('countGroup', '1', 'bg-indigo-600');
+        notice.classList.remove('hidden');
+        countBtns.forEach(btn => {
+          if (btn.dataset.val !== '1') {
+            btn.disabled = true;
+            btn.classList.add('opacity-35', 'cursor-not-allowed');
+          }
+        });
+      } else {
+        notice.classList.add('hidden');
+        countBtns.forEach(btn => {
+          btn.disabled = false;
+          btn.classList.remove('opacity-35', 'cursor-not-allowed');
+        });
+      }
+    }
+
+    function validateCustomSize() {
+      const w = parseInt(document.getElementById('customWidth').value, 10);
+      const h = parseInt(document.getElementById('customHeight').value, 10);
+      const valBox = document.getElementById('customSizeValidation');
+
+      state.customWidth = w;
+      state.customHeight = h;
+
+      if (isNaN(w) || isNaN(h)) {
+        valBox.className = 'text-[11px] text-rose-400 flex items-center gap-1.5';
+        valBox.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i><span>가로와 세로 숫자를 입력하세요.</span>`;
+        lucide.createIcons();
+        return false;
+      }
+
+      if (w % 16 !== 0 || h % 16 !== 0) {
+        valBox.className = 'text-[11px] text-rose-400 flex items-center gap-1.5';
+        valBox.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i><span>가로·세로 모두 16의 배수여야 합니다.</span>`;
+        lucide.createIcons();
+        return false;
+      }
+
+      if (w > 3840 || h > 3840 || w < 256 || h < 256) {
+        valBox.className = 'text-[11px] text-rose-400 flex items-center gap-1.5';
+        valBox.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i><span>각 변은 최소 256px, 최대 3840px 이하이어야 합니다.</span>`;
+        lucide.createIcons();
+        return false;
+      }
+
+      const totalPixels = w * h;
+      if (totalPixels < 655360) {
+        valBox.className = 'text-[11px] text-rose-400 flex items-center gap-1.5';
+        valBox.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i><span>총 픽셀 수(${totalPixels.toLocaleString()})가 최소 기준(655,360 px) 미만입니다.</span>`;
+        lucide.createIcons();
+        return false;
+      }
+
+      valBox.className = 'text-[11px] text-emerald-400 flex items-center gap-1.5';
+      valBox.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0"></i><span>유효한 해상도 (${totalPixels.toLocaleString()} px)</span>`;
+      lucide.createIcons();
+      return true;
+    }
+
+    function updatePromptStats() {
+      const val = document.getElementById('promptInput').value;
+      document.getElementById('charCount').textContent = `${val.length.toLocaleString()} 자`;
+      const clearBtn = document.getElementById('clearPromptBtn');
+      if (val.length > 0) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 4. Unified API Request Logic (Google Gemini & OpenAI GPT Image)
+    // =========================================================================
+    async function handleGenerate() {
+      if (state.isGenerating) return;
+      hideError();
+
+      const prompt = document.getElementById('promptInput').value.trim();
+      const modelMeta = MODEL_INFO[state.model];
+      const provider = modelMeta.provider;
+
+      if (provider === 'google' && !state.googleApiKey) {
+        showError('Google AI Studio API 키가 필요합니다', '좌측 설정 패널에서 Google API 키(AIza...)를 입력해 주세요.');
+        focusApiKeyInput('google');
+        return;
+      }
+
+      if (provider === 'openai' && !state.openaiApiKey) {
+        showError('OpenAI API 키가 필요합니다', '좌측 설정 패널에서 유효한 OpenAI API 키(sk-...)를 입력해 주세요.');
+        focusApiKeyInput('openai');
+        return;
+      }
+
+      if (!prompt) {
+        showError('프롬프트가 비어 있습니다', '생성할 이미지에 대한 설명을 입력해 주세요.');
+        document.getElementById('promptInput').focus();
+        return;
+      }
+
+      if (provider === 'google') {
+        await generateWithGoogle(prompt, modelMeta);
+      } else {
+        await generateWithOpenAI(prompt, modelMeta);
+      }
+    }
+
+    async function generateWithGoogle(prompt, modelMeta) {
+      const sampleCount = modelMeta.isImagen ? state.googleSampleCount : 1;
+      setGeneratingUI(true, sampleCount);
+      state.abortController = new AbortController();
+
+      try {
+        let processedItems = [];
+        const timestamp = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        if (modelMeta.isImagen) {
+          // Imagen 3 (:predict endpoint)
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${state.model}:predict?key=${encodeURIComponent(state.googleApiKey)}`;
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              instances: [{ prompt }],
+              parameters: {
+                sampleCount: state.googleSampleCount,
+                aspectRatio: state.googleAspectRatio
+              }
+            }),
+            signal: state.abortController.signal
+          });
+
+          const data = await response.json().catch(() => null);
+          if (!response.ok) throw parseGoogleApiError(response.status, data);
+
+          const predictions = data?.predictions || [];
+          if (predictions.length === 0) {
+            throw { title: '이미지 생성 결과 없음', message: 'Imagen 3 응답에 이미지 데이터가 포함되지 않았습니다. 프롬프트 안전 정책을 확인해 주세요.', raw: JSON.stringify(data, null, 2) };
+          }
+
+          const now = Date.now();
+          processedItems = predictions.map((pred, idx) => {
+            const mime = pred.mimeType || 'image/png';
+            const ext = mime.split('/')[1] || 'png';
+            return {
+              id: `${now}-${idx}`,
+              timestamp: now + idx,
+              provider: 'google',
+              modelBadge: modelMeta.badge,
+              dataUrl: `data:${mime};base64,${pred.bytesBase64Encoded}`,
+              svgRawCode: null,
+              modelComment: null,
+              prompt,
+              model: state.model,
+              size: state.googleAspectRatio,
+              quality: 'Imagen 3',
+              complexity: null,
+              format: ext,
+              createdAt: timestamp
+            };
+          });
+
+        } else {
+          // Nano Banana & Nano Banana Pro (:generateContent endpoint)
+          const imageConfig = {
+            aspectRatio: state.googleAspectRatio
+          };
+          if (modelMeta.isPro) {
+            imageConfig.imageSize = state.googleImageSize;
+          }
+
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${state.model}:generateContent?key=${encodeURIComponent(state.googleApiKey)}`;
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: {
+                responseModalities: ['TEXT', 'IMAGE'],
+                imageConfig
+              }
+            }),
+            signal: state.abortController.signal
+          });
+
+          const data = await response.json().catch(() => null);
+          if (!response.ok) throw parseGoogleApiError(response.status, data);
+
+          const parts = data?.candidates?.[0]?.content?.parts || [];
+          const textParts = [];
+          const imageParts = [];
+
+          parts.forEach(part => {
+            if (part.text) textParts.push(part.text.trim());
+            const inline = part.inlineData || part.inline_data;
+            if (inline && inline.data) {
+              imageParts.push({
+                mimeType: inline.mimeType || inline.mime_type || state.googleMimeType || 'image/png',
+                data: inline.data
+              });
+            }
+          });
+
+          if (imageParts.length === 0) {
+            const finishReason = data?.candidates?.[0]?.finishReason || 'UNKNOWN';
+            throw {
+              title: '이미지가 반환되지 않았습니다',
+              message: textParts.join(' ') || `모델이 이미지를 생성하지 못했습니다. (Finish Reason: ${finishReason})`,
+              raw: JSON.stringify(data, null, 2)
+            };
+          }
+
+          const combinedComment = textParts.length > 0 ? textParts.join('\n') : null;
+          const resLabel = modelMeta.isPro ? `${state.googleAspectRatio} · ${state.googleImageSize}` : state.googleAspectRatio;
+          const now = Date.now();
+
+          processedItems = imageParts.map((img, idx) => {
+            const ext = img.mimeType.split('/')[1] || 'png';
+            return {
+              id: `${now}-${idx}`,
+              timestamp: now + idx,
+              provider: 'google',
+              modelBadge: modelMeta.badge,
+              dataUrl: `data:${img.mimeType};base64,${img.data}`,
+              svgRawCode: null,
+              modelComment: combinedComment,
+              prompt,
+              model: state.model,
+              size: resLabel,
+              quality: modelMeta.isPro ? state.googleImageSize : 'Standard',
+              complexity: null,
+              format: ext,
+              createdAt: timestamp
+            };
+          });
+        }
+
+        await finalizeGeneratedBatch(processedItems);
+
+      } catch (err) {
+        handleGenerationException(err, 'Google Gemini API');
+      } finally {
+        setGeneratingUI(false);
+        state.abortController = null;
+      }
+    }
+
+    async function generateWithOpenAI(prompt, modelMeta) {
+      let resolvedSize = state.sizePreset;
+      if (state.sizePreset === 'custom') {
+        if (!validateCustomSize()) {
+          showError('커스텀 해상도 오류', '해상도 조건(16의 배수, 총 655,360 픽셀 이상, 최대 3840px)을 확인해 주세요.');
+          return;
+        }
+        resolvedSize = `${state.customWidth}x${state.customHeight}`;
+      }
+
+      const isV26 = modelMeta.isV26;
+      const payload = {
+        model: state.model,
+        prompt: prompt,
+        size: resolvedSize,
+        quality: state.quality,
+        n: state.n,
+        output_format: state.outputFormat
+      };
+
+      if (isV26) {
+        payload.complexity = state.complexity;
+      }
+
+      setGeneratingUI(true, state.n);
+      state.abortController = new AbortController();
+
+      try {
+        const response = await fetch('https://api.openai.com/v1/images/generations', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${state.openaiApiKey}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(payload),
+          signal: state.abortController.signal
+        });
+
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok) {
+          throw parseOpenAIApiError(response.status, data);
+        }
+
+        if (!data || !Array.isArray(data.data) || data.data.length === 0) {
+          throw {
+            title: '응답 데이터 형식 오류',
+            message: 'OpenAI API로부터 유효한 이미지 데이터를 받지 못했습니다.',
+            raw: JSON.stringify(data, null, 2)
+          };
+        }
+
+        const timestamp = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const now = Date.now();
+        const processedItems = data.data.map((item, idx) => {
+          const b64 = item.b64_json;
+          const fmt = state.outputFormat;
+          let dataUrl = '';
+          let svgRawCode = null;
+
+          if (fmt === 'svg') {
+            svgRawCode = decodeBase64Utf8(b64);
+            dataUrl = `data:image/svg+xml;base64,${b64}`;
+          } else {
+            dataUrl = `data:image/${fmt};base64,${b64}`;
+          }
+
+          return {
+            id: `${now}-${idx}`,
+            timestamp: now + idx,
+            provider: 'openai',
+            modelBadge: modelMeta.badge,
+            dataUrl,
+            svgRawCode,
+            modelComment: null,
+            prompt,
+            model: state.model,
+            size: resolvedSize,
+            quality: state.quality,
+            complexity: isV26 ? state.complexity : null,
+            format: fmt,
+            createdAt: timestamp
+          };
+        });
+
+        await finalizeGeneratedBatch(processedItems);
+
+      } catch (err) {
+        handleGenerationException(err, 'OpenAI API');
+    async function finalizeGeneratedBatch(processedItems) {
+      state.currentBatch = processedItems;
+      state.history.unshift(...processedItems);
+
+      // Persist newly generated items to IndexedDB
+      if (state.storageAvailable) {
+        const saved = await ImageDB.saveItems(processedItems);
+        if (!saved) {
+          showToast('브라우저 저장소 공간이 부족하여 일부 항목이 임시 메모리에만 유지됩니다.', 'error');
+        }
+      }
+
+      renderCurrentResults();
+      renderHistory();
+      showToast(`${processedItems.length}개의 이미지가 생성되어 갤러리에 영구 저장되었습니다!`, 'success');
+    }
+
+    function handleGenerationException(err, providerLabel) {
+      if (err.name === 'AbortError') {
+        showToast('이미지 생성 요청이 사용자에 의해 중단되었습니다.', 'info');
+      } else if (err.title) {
+        showError(err.title, err.message, err.raw);
+      } else {
+        showError(
+          `${providerLabel} 네트워크 연결 오류`,
+          'API 서버에 연결할 수 없습니다. 인터넷 연결 상태나 브라우저 확장 프로그램(광고 차단기 등)을 확인해 주세요.',
+          err.message || String(err)
+        );
+      }
+    }
+
+    function parseGoogleApiError(status, data) {
+      const apiErr = data?.error || {};
+      const exactMsg = apiErr.message || 'Google Gemini API 오류가 발생했습니다.';
+      const raw = JSON.stringify(data || { status }, null, 2);
+
+      if (status === 400 && exactMsg.toLowerCase().includes('api key')) {
+        return { title: 'Google API 키 오류 (400 Invalid API Key)', message: `입력하신 Google AI Studio API 키가 유효하지 않습니다. (${exactMsg})`, raw };
+      }
+      if (status === 403) {
+        return { title: 'Google API 접근 권한 없음 (403 Forbidden)', message: `선택한 모델(${state.model})에 대한 권한이 없거나 지역/결제 설정이 필요합니다. (${exactMsg})`, raw };
+      }
+      if (status === 404) {
+        return { title: '모델을 찾을 수 없음 (404 Not Found)', message: `현재 API 키로 ${state.model} 엔드포인트에 접근할 수 없습니다. (${exactMsg})`, raw };
+      }
+      if (status === 429) {
+        return { title: 'Google 무료/유료 할당량 초과 (429 Quota Exceeded)', message: `분당 요청 한도(RPM) 또는 일일 무료 할당량을 초과했습니다. 잠시 후 다시 시도하거나 AI Studio에서 결제를 연결해 주세요. (${exactMsg})`, raw };
+      }
+      return { title: `Google Gemini API 오류 (HTTP ${status})`, message: exactMsg, raw };
+    }
+
+    function parseOpenAIApiError(status, data) {
+      const apiErr = data?.error || {};
+      const exactMsg = apiErr.message || '알 수 없는 API 오류가 발생했습니다.';
+      const raw = JSON.stringify(data || { status }, null, 2);
+
+      if (status === 401) {
+        return {
+          title: '인증 실패 (401 Invalid API Key)',
+          message: `입력하신 OpenAI API 키가 올바르지 않거나 만료되었습니다. (${exactMsg})`,
+          raw
+        };
+      }
+      if (status === 400) {
+        return {
+          title: '잘못된 요청 또는 조직 인증 필요 (400 Bad Request)',
+          message: `요청 파라미터가 거부되었거나 해당 모델 접근을 위한 OpenAI Organization 인증이 필요할 수 있습니다. (${exactMsg})`,
+          raw
+        };
+      }
+      if (status === 403) {
+        return {
+          title: '접근 권한 없음 (403 Forbidden)',
+          message: `현재 계정 또는 프로젝트에서 선택한 모델(${state.model})을 사용할 권한이 없습니다. (${exactMsg})`,
+          raw
+        };
+      }
+      if (status === 429) {
+        return {
+          title: '요청 한도 초과 또는 크레딧 부족 (429 Rate Limit / Quota)',
+          message: `분당 요청 한도(RPM)를 초과했거나 OpenAI 계정의 결제 잔액(Credit)이 부족합니다. (${exactMsg})`,
+          raw
+        };
+      }
+      return {
+        title: `OpenAI API 오류 (HTTP ${status})`,
+        message: exactMsg,
+        raw
+      };
+    }
+
+    function decodeBase64Utf8(base64) {
+      try {
+        const binaryString = atob(base64);
+        const bytes = new Uint8Array(binaryString.length);
+        for (let i = 0; i < binaryString.length; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
+        return new TextDecoder('utf-8').decode(bytes);
+      } catch (e) {
+        return atob(base64);
+      }
+    }
+
+    // =========================================================================
+    // 5. UI Rendering (Loading, Gallery, History, Lightbox)
+    // =========================================================================
+    function setGeneratingUI(isLoading, count = 1) {
+      state.isGenerating = isLoading;
+      const btn = document.getElementById('generateBtn');
+      const btnText = document.getElementById('generateBtnText');
+      const icon = document.getElementById('generateIcon');
+      const abortBtn = document.getElementById('abortBtn');
+      const timerEl = document.getElementById('elapsedTimer');
+      const loadingGrid = document.getElementById('loadingGrid');
+      const emptyState = document.getElementById('emptyState');
+
+      if (isLoading) {
+        btn.disabled = true;
+        btnText.textContent = '생성 중...';
+        icon.setAttribute('data-lucide', 'loader-2');
+        icon.classList.add('animate-spin');
+        abortBtn.classList.remove('hidden');
+        abortBtn.classList.add('flex');
+        
+        // Timer
+        const startTime = performance.now();
+        timerEl.textContent = '0.0s';
+        timerEl.classList.remove('hidden');
+        state.timerInterval = setInterval(() => {
+          const sec = ((performance.now() - startTime) / 1000).toFixed(1);
+          timerEl.textContent = `${sec}s`;
+        }, 100);
+
+        // Show Skeleton Cards
+        emptyState.classList.add('hidden');
+        loadingGrid.innerHTML = Array.from({ length: count }).map((_, i) => `
+          <div class="rounded-2xl border border-studio-border bg-studio-panel overflow-hidden flex flex-col">
+            <div class="aspect-square w-full animate-shimmer flex flex-col items-center justify-center p-6 text-center">
+              <div class="w-10 h-10 rounded-full border-2 border-indigo-500/30 border-t-indigo-400 animate-spin mb-3"></div>
+              <p class="text-xs font-medium text-gray-300">이미지 #${i + 1} 렌더링 중...</p>
+              <p class="text-[11px] text-gray-500 mt-1">${state.model} · ${state.outputFormat.toUpperCase()}</p>
+            </div>
+          </div>
+        `).join('');
+        loadingGrid.classList.remove('hidden');
+        lucide.createIcons();
+      } else {
+        btn.disabled = false;
+        btnText.textContent = '이미지 생성하기';
+        icon.setAttribute('data-lucide', 'sparkles');
+        icon.classList.remove('animate-spin');
+        abortBtn.classList.add('hidden');
+        abortBtn.classList.remove('flex');
+        clearInterval(state.timerInterval);
+        timerEl.classList.add('hidden');
+        loadingGrid.classList.add('hidden');
+        lucide.createIcons();
+      }
+    }
+
+    function renderCurrentResults() {
+      const grid = document.getElementById('resultGrid');
+      const emptyState = document.getElementById('emptyState');
+      const metaBadge = document.getElementById('currentMetaBadge');
+      const actionHeader = document.getElementById('currentActionHeader');
+
+      if (state.currentBatch.length === 0) {
+        emptyState.classList.remove('hidden');
+        grid.innerHTML = '';
+        metaBadge.classList.add('hidden');
+        actionHeader.classList.add('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      const first = state.currentBatch[0];
+      metaBadge.textContent = `${first.modelBadge} · ${first.size} · ${first.format.toUpperCase()}`;
+      metaBadge.classList.remove('hidden');
+      
+      if (state.currentBatch.length > 1) {
+        actionHeader.classList.remove('hidden');
+        actionHeader.classList.add('flex');
+      } else {
+        actionHeader.classList.add('hidden');
+      }
+
+      grid.className = state.currentBatch.length === 1 
+        ? 'grid grid-cols-1 max-w-2xl mx-auto gap-4' 
+        : 'grid grid-cols-1 sm:grid-cols-2 gap-4';
+
+      grid.innerHTML = state.currentBatch.map((item, idx) => `
+        <div class="group relative rounded-2xl border border-studio-border bg-studio-panel overflow-hidden shadow-lg hover:border-indigo-500/50 transition flex flex-col">
+          <!-- Image Preview Wrapper -->
+          <div class="relative checkerboard flex items-center justify-center overflow-hidden cursor-pointer min-h-[260px]" onclick="openLightboxById('${item.id}')">
+            <img src="${item.dataUrl}" alt="Generated AI Image ${idx + 1}" class="w-full h-auto max-h-[540px] object-contain transition duration-300 group-hover:scale-[1.02]" />
+            
+            <!-- Model & Format Pills -->
+            <div class="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap pr-3">
+              <span class="px-2.5 py-0.5 rounded-md bg-black/75 backdrop-blur-md border ${item.provider === 'google' ? 'border-amber-500/40 text-amber-200' : 'border-indigo-500/40 text-indigo-200'} text-[11px] font-medium">
+                ${escapeHtml(item.modelBadge)}
+              </span>
+              <span class="px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-md border border-white/10 text-[11px] font-mono uppercase text-gray-200">
+                ${item.format}
+              </span>
+            </div>
+
+            <!-- Hover Overlay Actions -->
+            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-between p-3.5">
+              <button type="button" onclick="event.stopPropagation(); openLightboxById('${item.id}')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-xs font-medium transition">
+                <i data-lucide="maximize" class="w-3.5 h-3.5"></i> 크게 보기
+              </button>
+              <div class="flex items-center gap-1.5">
+                ${item.format === 'svg' ? `
+                  <button type="button" onclick="event.stopPropagation(); openLightboxById('${item.id}', true)" class="p-2 rounded-xl bg-indigo-600/80 hover:bg-indigo-500 text-white transition" title="SVG 코드 보기">
+                    <i data-lucide="code-2" class="w-4 h-4"></i>
+                  </button>
+                ` : ''}
+                <button type="button" onclick="event.stopPropagation(); downloadItem('${item.id}')" class="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white shadow-md transition" title="파일 다운로드">
+                  <i data-lucide="download" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Optional Model Comment (Returned by Nano Banana) -->
+          ${item.modelComment ? `
+            <div class="px-3.5 py-2 bg-amber-500/10 border-t border-amber-500/20 text-[11px] text-amber-200/90 flex items-start gap-1.5">
+              <i data-lucide="message-square-text" class="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5"></i>
+              <p class="line-clamp-2">${escapeHtml(item.modelComment)}</p>
+            </div>
+          ` : ''}
+
+          <!-- Card Footer Bar -->
+          <div class="px-3.5 py-2.5 bg-studio-panel border-t border-studio-border flex items-center justify-between gap-2">
+            <p class="text-xs text-gray-300 truncate flex-1" title="${escapeHtml(item.prompt)}">${escapeHtml(item.prompt)}</p>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="copyText('${escapeJs(item.prompt)}', '프롬프트가 복사되었습니다.')" class="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-studio-hover transition" title="프롬프트 복사">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" onclick="reuseSettings('${item.id}')" class="p-1.5 rounded-lg text-gray-400 hover:text-indigo-300 hover:bg-studio-hover transition" title="이 설정으로 다시 생성">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" onclick="downloadItem('${item.id}')" class="p-1.5 rounded-lg text-gray-400 hover:text-emerald-300 hover:bg-studio-hover transition" title="다운로드">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" onclick="deleteHistoryItem('${item.id}')" class="p-1.5 rounded-lg text-gray-400 hover:text-rose-400 hover:bg-rose-500/10 transition" title="갤러리에서 삭제">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    function estimateStorageBytes(items) {
+      let totalBytes = 0;
+      for (const item of items) {
+        if (item.dataUrl) {
+          const base64Part = item.dataUrl.split(',')[1] || '';
+          totalBytes += Math.floor((base64Part.length * 3) / 4);
+        }
+        if (item.svgRawCode) {
+          totalBytes += item.svgRawCode.length;
+        }
+      }
+      return totalBytes;
+    }
+
+    function formatBytes(bytes) {
+      if (bytes === 0) return '0 MB';
+      if (bytes < 1024 * 1024) {
+        return `${(bytes / 1024).toFixed(1)} KB`;
+      }
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function renderHistory() {
+      const section = document.getElementById('historySection');
+      const grid = document.getElementById('historyGrid');
+      const badge = document.getElementById('historyCountBadge');
+      const sizeBadge = document.getElementById('historySizeBadge');
+
+      if (state.history.length === 0) {
+        section.classList.add('hidden');
+        return;
+      }
+
+      section.classList.remove('hidden');
+      badge.textContent = `${state.history.length}장`;
+      sizeBadge.textContent = formatBytes(estimateStorageBytes(state.history));
+
+      grid.innerHTML = state.history.map(item => `
+        <div class="group relative rounded-xl border border-studio-border bg-studio-panel overflow-hidden hover:border-indigo-500/50 transition flex flex-col">
+          <div class="aspect-square checkerboard overflow-hidden cursor-pointer relative" onclick="openLightboxById('${item.id}')">
+            <img src="${item.dataUrl}" alt="History thumbnail" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+            
+            <!-- Top Badges -->
+            <div class="absolute top-2 left-2 right-2 flex items-center justify-between gap-1 pointer-events-none">
+              <span class="px-1.5 py-0.5 rounded bg-black/75 backdrop-blur-xs text-[10px] font-medium text-gray-200">
+                ${item.provider === 'google' ? '🍌' : '⚡'} ${item.format.toUpperCase()}
+              </span>
+              <button type="button" onclick="event.stopPropagation(); deleteHistoryItem('${item.id}')" class="pointer-events-auto p-1.5 rounded-lg bg-black/70 hover:bg-rose-600 text-gray-300 hover:text-white opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition shadow-md" title="이미지 삭제">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+
+            <!-- Bottom Prompt Overlay -->
+            <div class="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/95 via-black/70 to-transparent pointer-events-none">
+              <p class="text-[11px] text-gray-100 truncate font-medium">${escapeHtml(item.prompt)}</p>
+              <div class="flex items-center justify-between mt-0.5">
+                <span class="text-[10px] text-gray-400 truncate max-w-[65%]">${escapeHtml(item.modelBadge || item.model)}</span>
+                <span class="text-[10px] text-gray-400 font-mono">${item.createdAt}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Action Bar -->
+          <div class="px-2 py-1.5 bg-studio-panel border-t border-studio-border flex items-center justify-between gap-1">
+            <button type="button" onclick="reuseSettings('${item.id}')" class="flex-1 py-1 px-1.5 rounded-md hover:bg-studio-hover text-[11px] text-gray-300 hover:text-indigo-300 transition flex items-center justify-center gap-1" title="프롬프트 및 설정 재사용">
+              <i data-lucide="rotate-ccw" class="w-3 h-3"></i> 재사용
+            </button>
+            <span class="text-studio-border">|</span>
+            <button type="button" onclick="downloadItem('${item.id}')" class="flex-1 py-1 px-1.5 rounded-md hover:bg-studio-hover text-[11px] text-gray-300 hover:text-emerald-300 transition flex items-center justify-center gap-1" title="이미지 다운로드">
+              <i data-lucide="download" class="w-3 h-3"></i> 저장
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    async function deleteHistoryItem(id) {
+      state.history = state.history.filter(item => item.id !== id);
+      state.currentBatch = state.currentBatch.filter(item => item.id !== id);
+
+      if (state.storageAvailable) {
+        await ImageDB.deleteItem(id);
+      }
+
+      if (state.lightboxItem && state.lightboxItem.id === id) {
+        closeLightbox();
+      }
+
+      renderCurrentResults();
+      renderHistory();
+      showToast('선택한 이미지가 갤러리에서 삭제되었습니다.', 'info');
+    }
+
+    function confirmClearHistory() {
+      if (state.history.length === 0) return;
+      const modal = document.getElementById('confirmModal');
+      const actionBtn = document.getElementById('confirmModalActionBtn');
+      actionBtn.onclick = async () => {
+        closeConfirmModal();
+        await clearHistory();
+      };
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+    }
+
+    async function clearHistory() {
+      state.history = [];
+      state.currentBatch = [];
+      if (state.storageAvailable) {
+        await ImageDB.clearAll();
+      }
+      renderCurrentResults();
+      renderHistory();
+      showToast('저장된 모든 갤러리 기록이 비워졌습니다.', 'info');
+    }
+
+    // =========================================================================
+    // 6. Lightbox, SVG Code Viewer & File Downloads
+    // =========================================================================
+    function findItemById(id) {
+      return state.history.find(i => i.id === id) || state.currentBatch.find(i => i.id === id);
+    }
+
+    function openLightboxById(id, openSvgCode = false) {
+      const item = findItemById(id);
+      if (!item) return;
+
+      state.lightboxItem = item;
+      state.lightboxSvgMode = openSvgCode && item.format === 'svg';
+
+      document.getElementById('lbFormatBadge').textContent = item.format.toUpperCase();
+      document.getElementById('lbSizeBadge').textContent = `${item.modelBadge} · ${item.size} · ${item.model}`;
+      document.getElementById('lbImage').src = item.dataUrl;
+      document.getElementById('lbPromptText').textContent = item.prompt;
+
+      const commentBox = document.getElementById('lbModelCommentBox');
+      if (item.modelComment) {
+        document.getElementById('lbModelCommentText').textContent = item.modelComment;
+        commentBox.classList.remove('hidden');
+      } else {
+        commentBox.classList.add('hidden');
+      }
+
+      const toggleSvgBtn = document.getElementById('lbToggleSvgCodeBtn');
+      if (item.format === 'svg') {
+        toggleSvgBtn.classList.remove('hidden');
+        toggleSvgBtn.classList.add('flex');
+        document.getElementById('lbSvgCodePre').textContent = item.svgRawCode || '';
+      } else {
+        toggleSvgBtn.classList.add('hidden');
+        toggleSvgBtn.classList.remove('flex');
+      }
+
+      updateLightboxViewMode();
+
+      document.getElementById('lbDownloadBtn').onclick = () => downloadItem(item.id);
+      document.getElementById('lbCopyPromptBtn').onclick = () => copyText(item.prompt, '프롬프트가 클립보드에 복사되었습니다.');
+      document.getElementById('lbReuseBtn').onclick = () => {
+        reuseSettings(item.id);
+        closeLightbox();
+      };
+      document.getElementById('lbDeleteBtn').onclick = () => {
+        deleteHistoryItem(item.id);
+      };
+
+      document.getElementById('lightboxModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function toggleLightboxSvgView() {
+      state.lightboxSvgMode = !state.lightboxSvgMode;
+      updateLightboxViewMode();
+    }
+
+    function updateLightboxViewMode() {
+      const img = document.getElementById('lbImage');
+      const codeBox = document.getElementById('lbSvgCodeContainer');
+      const btnText = document.getElementById('lbToggleSvgCodeText');
+
+      if (state.lightboxSvgMode) {
+        img.classList.add('hidden');
+        codeBox.classList.remove('hidden');
+        btnText.textContent = '이미지 미리보기';
+      } else {
+        img.classList.remove('hidden');
+        codeBox.classList.add('hidden');
+        btnText.textContent = 'SVG 소스 보기';
+      }
+    }
+
+    function copySvgCode() {
+      if (state.lightboxItem?.svgRawCode) {
+        copyText(state.lightboxItem.svgRawCode, 'SVG XML 소스 코드가 복사되었습니다.');
+      }
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightboxModal').classList.add('hidden');
+      state.lightboxItem = null;
+    }
+
+    function downloadItem(id) {
+      const item = findItemById(id);
+      if (!item) return;
+
+      const link = document.createElement('a');
+      link.href = item.dataUrl;
+      const prefix = item.provider === 'google' ? 'nano-banana' : 'gpt-image';
+      link.download = `${prefix}-${item.id}.${item.format}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    function downloadAllCurrent() {
+      state.currentBatch.forEach((item, idx) => {
+        setTimeout(() => downloadItem(item.id), idx * 250);
+      });
+    }
+
+    function reuseSettings(id) {
+      const item = findItemById(id);
+      if (!item) return;
+
+      document.getElementById('promptInput').value = item.prompt;
+      updatePromptStats();
+
+      if (MODEL_INFO[item.model]) {
+        document.getElementById('modelSelect').value = item.model;
+        state.model = item.model;
+        syncModelConstraints();
+      }
+
+      if (item.provider === 'google') {
+        const aspect = item.size.split(' · ')[0];
+        if (['1:1', '16:9', '9:16', '4:3', '3:4'].includes(aspect)) {
+          state.googleAspectRatio = aspect;
+          selectSegmentValue('googleAspectGroup', aspect, 'bg-amber-600');
+        }
+        if (['1K', '2K', '4K'].includes(item.quality)) {
+          state.googleImageSize = item.quality;
+          selectSegmentValue('googleImageSizeGroup', item.quality, 'bg-amber-600');
+        }
+      } else {
+        state.quality = item.quality;
+        selectSegmentValue('qualityGroup', item.quality, 'bg-indigo-600');
+
+        if (item.complexity && MODEL_INFO[item.model]?.isV26) {
+          state.complexity = item.complexity;
+          selectSegmentValue('complexityGroup', item.complexity, 'bg-indigo-600');
+        }
+
+        state.outputFormat = item.format;
+        selectSegmentValue('formatGroup', item.format, 'bg-indigo-600');
+        syncFormatConstraints();
+
+        const presetBtn = document.querySelector(`.size-btn[data-size="${item.size}"]`);
+        if (presetBtn) {
+          presetBtn.click();
+        } else if (item.size.includes('x')) {
+          const [w, h] = item.size.split('x');
+          document.querySelector('.size-btn[data-size="custom"]').click();
+          document.getElementById('customWidth').value = w;
+          document.getElementById('customHeight').value = h;
+          validateCustomSize();
+        }
+      }
+
+      showToast('프롬프트 및 생성 설정이 작업창에 복원되었습니다.', 'success');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // 7. Backend Proxy Modal & Helpers
+    // =========================================================================
+    function openProxyModal() {
+      switchProxyTab(state.proxyTab);
+      document.getElementById('proxyModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeProxyModal() {
+      document.getElementById('proxyModal').classList.add('hidden');
+    }
+
+    function switchProxyTab(lang) {
+      state.proxyTab = lang;
+      const gNodeTab = document.getElementById('tabGoogleNode');
+      const nodeTab = document.getElementById('tabNode');
+      const pyTab = document.getElementById('tabPython');
+      const codeBlock = document.getElementById('proxyCodeBlock');
+
+      [gNodeTab, nodeTab, pyTab].forEach(t => {
+        t.className = 'px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-gray-400 hover:text-gray-200 transition whitespace-nowrap';
+      });
+
+      if (lang === 'googleNode') {
+        gNodeTab.className = 'px-3 py-2 text-xs font-semibold border-b-2 border-amber-500 text-amber-400 transition whitespace-nowrap';
+      } else if (lang === 'node') {
+        nodeTab.className = 'px-3 py-2 text-xs font-semibold border-b-2 border-indigo-500 text-indigo-400 transition whitespace-nowrap';
+      } else {
+        pyTab.className = 'px-3 py-2 text-xs font-semibold border-b-2 border-emerald-500 text-emerald-400 transition whitespace-nowrap';
+      }
+
+      codeBlock.textContent = PROXY_SNIPPETS[lang];
+    }
+
+    function copyProxyCode() {
+      copyText(PROXY_SNIPPETS[state.proxyTab], '백엔드 프록시 서버 코드가 복사되었습니다.');
+    }
+
+    function toggleMobileSidebar(open) {
+      const sidebar = document.getElementById('settingsSidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function focusApiKeyInput(forceProvider = null) {
+      if (window.innerWidth < 1024) {
+        toggleMobileSidebar(true);
+      }
+      const provider = forceProvider || MODEL_INFO[state.model].provider;
+      const targetId = provider === 'google' ? 'googleApiKeyInput' : 'openaiApiKeyInput';
+      setTimeout(() => {
+        const input = document.getElementById(targetId);
+        input.focus();
+        input.select();
+      }, 150);
+    }
+
+    function showError(title, message, raw = null) {
+      const box = document.getElementById('errorAlertBox');
+      document.getElementById('errorTitle').textContent = title;
+      document.getElementById('errorMessage').textContent = message;
+      
+      const rawEl = document.getElementById('errorRawDetails');
+      if (raw) {
+        rawEl.textContent = raw;
+        rawEl.classList.remove('hidden');
+      } else {
+        rawEl.classList.add('hidden');
+      }
+
+      box.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function hideError() {
+      document.getElementById('errorAlertBox').classList.add('hidden');
+    }
+
+    function copyText(text, successMsg = '복사되었습니다.') {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'success');
+      } catch (err) {
+        showToast('클립보드 복사에 실패했습니다.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      
+      const styles = {
+        success: 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200',
+        error: 'bg-rose-950/90 border-rose-500/40 text-rose-200',
+        info: 'bg-studio-card/95 border-studio-border text-gray-200'
+      };
+      const icons = {
+        success: 'check-circle-2',
+        error: 'alert-circle',
+        info: 'info'
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl backdrop-blur-md text-xs sm:text-sm transition-all duration-300 transform translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+      toast.innerHTML = `
+        <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i>
+        <span class="flex-1">${escapeHtml(message)}</span>
+      `;
+
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function escapeJs(str) {
+      return String(str)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/\n/g, '\\n')
+        .replace(/\r/g, '');
+    }
+  </script>
+</body>
+</html>
